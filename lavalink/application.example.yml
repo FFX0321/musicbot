@@ -1,0 +1,47 @@
+server:
+  port: 2333
+  address: 127.0.0.1
+
+lavalink:
+  plugins:
+    - dependency: "dev.lavalink.youtube:youtube-plugin:47a62da36abdd34dda5be2046e0053056d3616b6"
+      snapshot: true
+  server:
+    password: "youshallnotpass"
+
+    sources:
+      youtube: false
+      soundcloud: true
+
+    playerUpdateInterval: 1
+    bufferDurationMs: 400
+    opusEncodingQuality: 10
+    resamplingQuality: LOW
+    trackStuckThresholdMs: 10000
+    useSeekGhosting: true
+    soundcloudSearchEnabled: true
+    gc-warnings: false
+
+plugins:
+  youtube:
+    enabled: true
+    allowSearch: true
+    clients:
+      - ANDROID_VR
+      - IOS
+      - ANDROID_MUSIC
+      - MWEB
+      - WEB
+      - WEBEMBEDDED
+
+metrics:
+  prometheus:
+    enabled: false
+
+logging:
+  file:
+    max-history: 14
+    max-size: 1MB
+  level:
+    root: INFO
+    lavalink: INFO

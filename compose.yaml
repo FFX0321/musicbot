@@ -1,0 +1,27 @@
+services:
+  lavalink:
+    image: eclipse-temurin:21-jre
+    container_name: musicbot-lavalink
+    working_dir: /opt/lavalink
+    command: ["java", "-jar", "Lavalink.jar"]
+    network_mode: host
+    volumes:
+      - ./lavalink:/opt/lavalink
+    restart: unless-stopped
+
+  musicbot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: musicbot
+    network_mode: host
+    env_file:
+      - .env
+    environment:
+      MUSICBOT_ENV_FILE: /app/.env
+    volumes:
+      - ./.env:/app/.env:ro
+      - ./index.html:/app/index.html:ro
+    depends_on:
+      - lavalink
+    restart: unless-stopped

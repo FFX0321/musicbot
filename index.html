@@ -1,0 +1,1504 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Music Bot Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600;700&display=swap');
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #09090b;
+            color: #fafafa;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #09090b; }
+        ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+
+        .mono-card {
+            background: #121215;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .mono-panel {
+            background: rgba(18, 18, 21, 0.92);
+            backdrop-filter: blur(16px);
+            border-color: rgba(255, 255, 255, 0.08);
+        }
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 12px;
+            width: 12px;
+            border-radius: 50%;
+            background: #ffffff;
+            cursor: pointer;
+            margin-top: -4px;
+            box-shadow: 0 0 6px rgba(0,0,0,0.5);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #27272a;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body class="h-[100dvh] flex flex-col overflow-hidden select-none bg-[#09090b] text-white">
+
+    <!-- Mobile Top Header (Hidden on PC) -->
+    <header class="md:hidden flex items-center justify-between px-4 py-2.5 mono-panel border-b shrink-0 z-30">
+        <div class="flex items-center gap-2.5 min-w-0">
+            <img id="mobile-bot-avatar" src="" alt="Bot" class="w-7 h-7 rounded-full object-cover border border-white/15 hidden">
+            <div id="mobile-bot-icon" class="w-7 h-7 rounded-lg bg-white text-black flex items-center justify-center font-bold text-xs shrink-0">
+                <i class="fa-solid fa-music"></i>
+            </div>
+            <span id="mobile-bot-name" class="font-bold text-sm tracking-tight truncate">Music Bot</span>
+        </div>
+        <div class="flex items-center gap-2">
+            <select id="guild-select-mobile" class="bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-white max-w-[140px] truncate">
+                <option value="">서버 로딩중...</option>
+            </select>
+            <!-- Mobile User Profile Hamburger Button -->
+            <div class="relative">
+                <button id="mobile-profile-btn" onclick="toggleProfileMenu('mobile', event)" class="flex items-center gap-1.5 bg-zinc-900 border border-white/10 rounded-lg px-2 py-1 text-xs text-white hover:bg-zinc-800 transition">
+                    <img id="user-avatar-mobile" src="https://cdn.discordapp.com/embed/avatars/0.png" alt="User" class="w-5 h-5 rounded-full object-cover">
+                    <i class="fa-solid fa-bars text-[11px] text-zinc-400"></i>
+                </button>
+                <!-- Mobile Profile Popup Menu -->
+                <div id="profile-menu-mobile" class="hidden absolute right-0 top-10 w-44 mono-card rounded-xl shadow-2xl border border-white/15 py-1.5 z-50">
+                    <div class="px-3 py-2 border-b border-white/10">
+                        <p id="user-name-mobile" class="text-xs font-bold text-white truncate">로딩중...</p>
+                        <p class="text-[10px] text-zinc-500">Discord 계정</p>
+                    </div>
+                    <button onclick="openSettingsModal()" class="w-full px-3 py-2 text-left text-xs text-zinc-200 hover:bg-white/10 flex items-center gap-2.5 transition">
+                        <i class="fa-solid fa-gear text-zinc-400 w-4 text-center"></i> 설정
+                    </button>
+                    <a href="/auth/logout" class="w-full px-3 py-2 text-left text-xs text-red-400 hover:bg-red-500/10 flex items-center gap-2.5 transition">
+                        <i class="fa-solid fa-right-from-bracket w-4 text-center"></i> 로그아웃
+                    </a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Wrapper -->
+    <div class="flex flex-1 min-h-0 overflow-hidden relative">
+
+        <!-- PC Left Sidebar (Hidden on Mobile) -->
+        <aside class="w-64 mono-panel border-r flex flex-col justify-between hidden md:flex shrink-0 z-20">
+            <div class="p-5">
+                <!-- Dynamic Bot Branding -->
+                <div class="flex items-center gap-3 mb-8 px-1">
+                    <img id="pc-bot-avatar" src="" alt="Bot Avatar" class="w-9 h-9 rounded-full object-cover border border-white/15 shadow hidden">
+                    <div id="pc-bot-icon" class="w-9 h-9 rounded-xl bg-white text-black flex items-center justify-center font-bold text-base shadow">
+                        <i class="fa-solid fa-music"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h1 id="pc-bot-name" class="text-base font-bold tracking-tight text-white truncate">Music Bot</h1>
+                        <p class="text-[11px] text-zinc-500">Web Controller</p>
+                    </div>
+                </div>
+
+                <!-- Server Selector -->
+                <div class="mb-6">
+                    <label class="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider mb-2 block px-1">접속 서버</label>
+                    <select id="guild-select" class="w-full bg-zinc-900/90 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-white transition">
+                        <option value="">서버 불러오는 중...</option>
+                    </select>
+                </div>
+
+                <!-- Navigation Menu -->
+                <nav class="space-y-1">
+                    <button id="nav-dashboard" onclick="switchTab('dashboard')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-white text-black font-semibold text-sm transition">
+                        <i class="fa-solid fa-compact-disc w-4 text-center"></i> 뮤직 대시보드
+                    </button>
+                    <button id="nav-status" onclick="switchTab('status')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-zinc-400 hover:text-white hover:bg-white/5 font-medium text-sm transition">
+                        <i class="fa-solid fa-signal w-4 text-center"></i> 상태 (72시간)
+                    </button>
+                    <button id="nav-admin" onclick="switchTab('admin')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-zinc-400 hover:text-white hover:bg-white/5 font-medium text-sm transition">
+                        <i class="fa-solid fa-shield-halved w-4 text-center"></i> 관리 페이지
+                    </button>
+                </nav>
+            </div>
+
+            <!-- User Profile Footer (PC) with Hamburger Menu -->
+            <div class="p-4 border-t border-white/10 bg-black/40 relative">
+                <!-- PC Profile Popup Menu -->
+                <div id="profile-menu-pc" class="hidden absolute left-4 right-4 bottom-16 mono-card rounded-xl shadow-2xl border border-white/15 py-1.5 z-50">
+                    <button onclick="openSettingsModal()" class="w-full px-3.5 py-2.5 text-left text-xs font-medium text-zinc-200 hover:bg-white/10 flex items-center gap-2.5 transition">
+                        <i class="fa-solid fa-gear text-zinc-400 w-4 text-center"></i> 대시보드 설정
+                    </button>
+                    <div class="my-1 border-t border-white/10"></div>
+                    <a href="/auth/logout" class="w-full px-3.5 py-2.5 text-left text-xs font-medium text-red-400 hover:bg-red-500/10 flex items-center gap-2.5 transition">
+                        <i class="fa-solid fa-right-from-bracket w-4 text-center"></i> 로그아웃
+                    </a>
+                </div>
+
+                <button id="pc-profile-btn" onclick="toggleProfileMenu('pc', event)" class="w-full flex items-center justify-between p-1.5 rounded-xl hover:bg-white/5 transition group">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <img id="user-avatar" src="https://cdn.discordapp.com/embed/avatars/0.png" alt="Avatar" class="w-9 h-9 rounded-full object-cover border border-white/15">
+                        <div class="truncate text-left">
+                            <p id="user-name" class="text-sm font-medium text-white truncate">로딩중...</p>
+                            <p class="text-[11px] text-zinc-500">온라인</p>
+                        </div>
+                    </div>
+                    <div class="text-zinc-400 group-hover:text-white p-2 rounded-lg transition">
+                        <i class="fa-solid fa-bars"></i>
+                    </div>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Right Main Area -->
+        <main class="flex-1 min-h-0 flex flex-col overflow-y-auto pb-40 md:pb-8">
+
+            <!-- Top Search & Voice Controls Bar -->
+            <div id="top-action-bar" class="sticky top-0 z-20 mono-panel border-b px-4 md:px-8 py-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+                <!-- Search Input -->
+                <div class="relative flex-1 max-w-2xl flex gap-2">
+                    <div class="relative flex-1">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 text-xs"></i>
+                        <input id="search-input" type="text" placeholder="노래 제목, 아티스트 또는 YouTube URL 검색..."
+                            class="w-full bg-zinc-900 border border-white/10 rounded-xl pl-9 pr-4 py-2 text-xs md:text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-white transition">
+                    </div>
+                    <button onclick="searchTracks()" class="px-4 py-2 rounded-xl bg-white hover:bg-zinc-200 text-black font-semibold text-xs md:text-sm transition shrink-0">
+                        검색
+                    </button>
+                </div>
+
+                <!-- Voice Channel Selector & Join -->
+                <div class="flex items-center gap-2 shrink-0">
+                    <select id="voice-channel-select" class="flex-1 sm:flex-initial bg-zinc-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-white max-w-[200px] truncate">
+                        <option value="">음성 채널 선택...</option>
+                    </select>
+                    <button onclick="joinVoiceChannel()" class="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-white hover:text-black text-white border border-white/10 text-xs font-semibold flex items-center gap-1.5 transition shrink-0">
+                        <i class="fa-solid fa-plug text-[11px]"></i> <span>채널 입장</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ==================== VIEW 1: MUSIC DASHBOARD ==================== -->
+            <div id="view-dashboard" class="p-4 md:p-8 space-y-6 max-w-7xl w-full mx-auto">
+
+                <!-- Search Results Drawer -->
+                <div id="search-results-box" class="hidden mono-card rounded-2xl p-4 md:p-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-xs md:text-sm font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-list-check text-zinc-400"></i> 검색 결과
+                        </h3>
+                        <button onclick="closeSearchResults()" class="text-zinc-500 hover:text-white text-xs px-2 py-1 rounded bg-white/5">닫기</button>
+                    </div>
+                    <div id="search-results-list" class="space-y-1.5 max-h-64 overflow-y-auto pr-1"></div>
+                </div>
+
+                <!-- Main Dashboard Grid -->
+                <div class="space-y-6">
+                    <!-- Now Playing Hero Card (Horizontal on both Mobile & PC) -->
+                    <div class="mono-card rounded-2xl p-4 sm:p-5 md:p-6 relative overflow-hidden">
+                        <div class="flex flex-row items-center gap-4 sm:gap-5 md:gap-6 relative z-10">
+                            <!-- Album Cover (Left) -->
+                            <div class="relative group shrink-0">
+                                <img id="hero-cover" src="" alt="Album Cover" class="w-24 h-24 sm:w-28 sm:h-28 md:w-36 md:h-36 rounded-xl object-cover border border-white/15 shadow-2xl bg-zinc-900">
+                                <div id="playing-indicator" class="hidden absolute -bottom-1.5 -right-1.5 bg-white text-black w-6 h-6 md:w-7 md:h-7 rounded-full flex items-center justify-center shadow-lg">
+                                    <i class="fa-solid fa-volume-high text-[10px] md:text-xs animate-pulse"></i>
+                                </div>
+                            </div>
+
+                            <!-- Track Details (Right, Left-Aligned) -->
+                            <div class="flex-1 text-left min-w-0 w-full">
+                                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-white/10 text-zinc-300 mb-1.5 md:mb-2 border border-white/10">
+                                    <span id="status-dot" class="w-1.5 h-1.5 rounded-full bg-zinc-500"></span>
+                                    <span id="status-badge">IDLE</span>
+                                </div>
+                                <h2 id="hero-title" class="text-base sm:text-lg md:text-2xl font-bold text-white truncate">재생 중인 곡이 없습니다</h2>
+                                <p id="hero-author" class="text-xs md:text-sm text-zinc-400 truncate mt-0.5 md:mt-1">노래를 검색하거나 대기열에 추가해보세요</p>
+
+                                <!-- Bottom Row: Requester (Left) + Mobile Volume Control (Bottom-Right empty space) -->
+                                <div class="mt-2.5 md:mt-3 flex items-center justify-between gap-2 text-xs text-zinc-400">
+                                    <span id="hero-requester" class="inline-flex items-center gap-1.5 min-w-0 overflow-hidden">
+                                        <i class="fa-solid fa-user text-zinc-500 shrink-0"></i>
+                                        <span class="truncate">신청자: -</span>
+                                    </span>
+
+                                    <!-- Mobile Volume Control in Bottom-Right Space -->
+                                    <div class="flex md:hidden items-center gap-1.5 shrink-0 ml-auto bg-white/[0.04] border border-white/10 rounded-full px-2.5 py-1">
+                                        <i class="fa-solid fa-volume-low text-zinc-400 text-[10px]"></i>
+                                        <input id="volume-slider-mobile" type="range" min="0" max="100" value="30" class="w-16 sm:w-24 accent-white">
+                                        <span id="vol-label-mobile" class="text-[10px] font-mono text-zinc-300 w-7 text-right">30%</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Queue List Card -->
+                    <div class="mono-card rounded-2xl p-5 md:p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center gap-2.5">
+                                <h3 class="text-sm md:text-base font-bold text-white">대기열 (Queue)</h3>
+                                <span id="queue-count" class="px-2 py-0.5 text-xs font-bold rounded-full bg-white text-black">0</span>
+                            </div>
+                            <button onclick="clearQueue()" class="text-xs text-zinc-400 hover:text-white flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-white/5 border border-transparent hover:border-white/10 transition">
+                                <i class="fa-solid fa-trash-can"></i> 전체 비우기
+                            </button>
+                        </div>
+
+                        <div id="queue-list" class="space-y-2 max-h-[340px] md:max-h-[420px] overflow-y-auto pr-1">
+                            <div class="text-center py-10 text-zinc-500 text-sm">
+                                대기열이 비어 있습니다.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== VIEW 2: PUBLIC 72H STATUS PAGE ==================== -->
+            <div id="view-status" class="hidden p-4 md:p-8 space-y-6 max-w-5xl w-full mx-auto">
+                <div class="mono-card rounded-2xl p-6">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-5">
+                        <div class="flex items-center gap-3.5">
+                            <div id="uptime-main-dot" class="w-4 h-4 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.8)]"></div>
+                            <div>
+                                <h2 id="uptime-main-title" class="text-lg md:text-xl font-bold text-white">모든 시스템 정상 가동 중</h2>
+                                <p class="text-xs text-zinc-400 mt-0.5">누구나 열람 가능한 최근 3일(72시간) 봇 가동 및 점검 기록입니다.</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="loadUptimeStatus()" class="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs text-zinc-300 transition">
+                                <i class="fa-solid fa-rotate-right mr-1"></i> 새로고침
+                            </button>
+                            <a id="status-login-btn" href="/auth/login" class="hidden px-3.5 py-1.5 rounded-xl bg-white text-black font-semibold text-xs transition">
+                                대시보드 로그인
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Summary Metrics -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-5">
+                        <div class="bg-zinc-900/70 border border-white/5 rounded-xl p-4">
+                            <span class="text-xs text-zinc-400">최근 72시간 가동률</span>
+                            <p id="uptime-percent" class="text-xl font-bold text-white mt-1">100.0%</p>
+                        </div>
+                        <div class="bg-zinc-900/70 border border-white/5 rounded-xl p-4">
+                            <span class="text-xs text-zinc-400">현재 연속 가동 시간</span>
+                            <p id="uptime-duration" class="text-xl font-bold text-white mt-1">-</p>
+                        </div>
+                        <div class="bg-zinc-900/70 border border-white/5 rounded-xl p-4">
+                            <span class="text-xs text-zinc-400">Discord 게이트웨이 핑</span>
+                            <p id="uptime-ping" class="text-xl font-bold text-white mt-1">- ms</p>
+                        </div>
+                    </div>
+
+                    <!-- 72-Hour Bar Chart -->
+                    <div class="mt-6">
+                        <div class="flex items-center justify-between text-xs text-zinc-400 mb-2">
+                            <span>72시간 전 (3일 전)</span>
+                            <span>현재</span>
+                        </div>
+                        <div id="uptime-bars" class="grid grid-cols-72 gap-[2px] h-10 items-stretch bg-zinc-950 p-1.5 rounded-xl border border-white/10" style="grid-template-columns: repeat(72, minmax(0, 1fr));">
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400 mt-3">
+                            <div class="flex items-center gap-4">
+                                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-white inline-block"></span> 정상 가동</span>
+                                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-zinc-400 inline-block"></span> 재시작 / 점검 (일부 가동)</span>
+                                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-red-500/80 inline-block"></span> 오프라인 (꺼짐)</span>
+                                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-zinc-800 inline-block"></span> 기록 이전</span>
+                            </div>
+                            <span id="uptime-hover-label" class="text-zinc-300 font-mono">막대에 마우스를 올리면 시간별 상태를 볼 수 있습니다.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Boot / Restart Logs -->
+                <div class="mono-card rounded-2xl p-6">
+                    <h3 class="text-sm md:text-base font-bold text-white mb-3 flex items-center gap-2">
+                        <i class="fa-solid fa-clock-rotate-left text-zinc-400"></i> 최근 봇 시작(부팅) 이력
+                    </h3>
+                    <div id="uptime-boots-list" class="space-y-2 text-xs text-zinc-300">
+                        <div class="text-zinc-500 py-4 text-center">이력을 불러오는 중...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== VIEW 3: ADMIN / SYSTEM PAGE ==================== -->
+            <div id="view-admin" class="hidden p-4 md:p-8 space-y-6 max-w-5xl w-full mx-auto">
+
+                <!-- Password Lock Screen -->
+                <div id="admin-lock-screen" class="mono-card rounded-2xl p-8 max-w-md mx-auto my-8 text-center">
+                    <div class="w-12 h-12 rounded-2xl bg-white text-black flex items-center justify-center mx-auto mb-4 text-lg font-bold">
+                        <i class="fa-solid fa-lock"></i>
+                    </div>
+                    <h2 class="text-lg font-bold text-white">관리자 인증 필요</h2>
+                    <p class="text-xs text-zinc-400 mt-1 mb-6">시스템 상태 및 최근 재생 기록을 확인하려면 관리 비밀번호를 입력하세요.</p>
+                    <form onsubmit="submitAdminPassword(event)" class="space-y-3">
+                        <input id="admin-password-input" type="password" placeholder="관리 비밀번호 입력"
+                            class="w-full bg-zinc-900 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-white text-center">
+                        <p id="admin-error-msg" class="text-xs text-red-400 hidden">비밀번호가 일치하지 않습니다.</p>
+                        <button type="submit" class="w-full py-2.5 rounded-xl bg-white hover:bg-zinc-200 text-black font-semibold text-sm transition">
+                            잠금 해제
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Unlocked Admin Content -->
+                <div id="admin-content-screen" class="hidden space-y-6">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="text-lg md:text-xl font-bold text-white">시스템 상태 및 관리</h2>
+                            <p class="text-xs text-zinc-400 mt-0.5">선택된 서버의 오디오 노드 연결 상태 및 최근 재생 기록(최대 30곡)을 확인합니다.</p>
+                        </div>
+                        <span class="px-3 py-1 rounded-full text-xs font-semibold bg-white text-black">ADMIN VERIFIED</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="mono-card rounded-2xl p-5">
+                            <div class="flex items-center justify-between text-xs text-zinc-400 mb-2">
+                                <span>음성 채널 연결</span>
+                                <i class="fa-solid fa-microphone-lines"></i>
+                            </div>
+                            <p id="stat-voice" class="text-base font-bold text-zinc-300">대기 중</p>
+                        </div>
+
+                        <div class="mono-card rounded-2xl p-5">
+                            <div class="flex items-center justify-between text-xs text-zinc-400 mb-2">
+                                <span>Lavalink 오디오 노드</span>
+                                <i class="fa-solid fa-server"></i>
+                            </div>
+                            <p id="stat-lavalink" class="text-base font-bold text-zinc-300">확인 중...</p>
+                        </div>
+
+                        <div class="mono-card rounded-2xl p-5">
+                            <div class="flex items-center justify-between text-xs text-zinc-400 mb-2">
+                                <span>내 제어 권한 상태</span>
+                                <i class="fa-solid fa-sliders"></i>
+                            </div>
+                            <p id="stat-permission" class="text-base font-bold text-zinc-300">확인 중...</p>
+                        </div>
+                    </div>
+
+                    <div class="mono-card rounded-2xl p-6 space-y-4">
+                        <h3 class="text-sm font-bold text-white border-b border-white/10 pb-3">현재 서버 상세 정보</h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                            <div class="flex justify-between py-2 border-b border-white/5">
+                                <span class="text-zinc-400">선택된 서버 이름</span>
+                                <span id="admin-guild-name" class="text-white font-medium">-</span>
+                            </div>
+                            <div class="flex justify-between py-2 border-b border-white/5">
+                                <span class="text-zinc-400">선택된 서버 ID</span>
+                                <span id="admin-guild-id" class="text-white font-mono">-</span>
+                            </div>
+                            <div class="flex justify-between py-2 border-b border-white/5">
+                                <span class="text-zinc-400">현재 설정 볼륨</span>
+                                <span id="admin-volume" class="text-white font-mono">-</span>
+                            </div>
+                            <div class="flex justify-between py-2 border-b border-white/5">
+                                <span class="text-zinc-400">대기열 트랙 수</span>
+                                <span id="admin-queue-size" class="text-white font-mono">0곡</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Play History up to 30 songs with requester -->
+                    <div class="mono-card rounded-2xl p-6">
+                        <div class="flex items-center justify-between mb-4 border-b border-white/10 pb-3">
+                            <div class="flex items-center gap-2.5">
+                                <h3 class="text-sm md:text-base font-bold text-white flex items-center gap-2">
+                                    <i class="fa-solid fa-clock-rotate-left text-zinc-400"></i> 최근 재생된 노래 기록 (최대 30곡)
+                                </h3>
+                                <span id="admin-history-count" class="px-2 py-0.5 text-xs font-bold rounded-full bg-white text-black">0</span>
+                            </div>
+                            <span class="text-[11px] text-zinc-400">누가 어떤 곡을 재생했는지 표시됩니다</span>
+                        </div>
+                        <div id="admin-history-list" class="space-y-2 max-h-[420px] overflow-y-auto pr-1">
+                            <div class="text-center py-8 text-zinc-500 text-xs">아직 재생된 노래 기록이 없습니다.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="mono-card rounded-2xl max-w-md w-full p-6 border border-white/15 shadow-2xl space-y-5">
+            <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-gear text-zinc-400"></i> 대시보드 설정
+                </h3>
+                <button onclick="closeSettingsModal()" class="text-zinc-400 hover:text-white text-sm px-2 py-1 rounded-lg hover:bg-white/5">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4 text-xs">
+                <label class="flex items-center justify-between cursor-pointer py-1">
+                    <div>
+                        <p class="font-semibold text-white">곡 추가 시 검색창 자동 닫기</p>
+                        <p class="text-[11px] text-zinc-400 mt-0.5">검색 결과에서 곡을 선택하면 검색 목록을 자동으로 닫습니다.</p>
+                    </div>
+                    <input id="pref-auto-close-search" type="checkbox" onchange="saveUserPreferences()" class="w-4 h-4 accent-white rounded cursor-pointer">
+                </label>
+
+                <label class="flex items-center justify-between cursor-pointer py-1">
+                    <div>
+                        <p class="font-semibold text-white">컴팩트 대기열 표시</p>
+                        <p class="text-[11px] text-zinc-400 mt-0.5">대기열 항목의 여백을 줄여 한 화면에 더 많은 곡을 표시합니다.</p>
+                    </div>
+                    <input id="pref-compact-queue" type="checkbox" onchange="saveUserPreferences()" class="w-4 h-4 accent-white rounded cursor-pointer">
+                </label>
+            </div>
+
+            <div class="pt-2 border-t border-white/10 flex justify-end">
+                <button onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl bg-white text-black font-semibold text-xs hover:bg-zinc-200 transition">
+                    확인
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Fixed Bottom Player Bar -->
+    <footer class="fixed bottom-12 md:bottom-0 left-0 right-0 mono-panel border-t px-4 md:px-8 py-2.5 z-30">
+        <div class="max-w-7xl mx-auto">
+            <div class="flex items-center justify-between gap-3">
+                <!-- Left: Mini Track Info -->
+                <div class="flex items-center gap-3 min-w-0 flex-1 md:w-1/3 md:flex-initial">
+                    <img id="bar-cover" src="" alt="Cover" class="w-10 h-10 md:w-11 md:h-11 rounded-lg object-cover border border-white/15 shrink-0 bg-zinc-900">
+                    <div class="min-w-0 flex-1">
+                        <p id="bar-title" class="text-xs md:text-sm font-semibold text-white truncate">재생 중인 곡 없음</p>
+                        <p id="bar-author" class="text-[11px] text-zinc-400 truncate">-</p>
+                    </div>
+                </div>
+
+                <!-- Center: Playback Controls & Progress -->
+                <div class="flex flex-col items-center flex-1 max-w-lg">
+                    <div class="flex items-center gap-4 md:gap-6">
+                        <button id="btn-repeat" onclick="cycleRepeatMode()" class="w-8 h-8 rounded-full text-zinc-500 hover:text-white flex items-center justify-center transition" title="반복 해제">
+                            <i id="icon-repeat" class="fa-solid fa-repeat text-sm"></i>
+                        </button>
+                        <button id="btn-play-pause" onclick="togglePlayPause()" class="w-9 h-9 md:w-10 md:h-10 rounded-full bg-white hover:bg-zinc-200 text-black flex items-center justify-center shadow transition transform active:scale-95">
+                            <i id="icon-play-pause" class="fa-solid fa-play text-xs md:text-sm ml-0.5"></i>
+                        </button>
+                        <button onclick="skipTrack()" class="text-zinc-400 hover:text-white transition text-base md:text-lg" title="스킵">
+                            <i class="fa-solid fa-forward-step"></i>
+                        </button>
+                    </div>
+                    <div class="w-full flex items-center gap-2.5 text-[11px] text-zinc-400 font-mono mt-1.5">
+                        <span id="time-current" class="w-9 text-right">0:00</span>
+                        <input id="progress-slider" type="range" min="0" max="1000" value="0" class="flex-1 accent-white cursor-pointer" title="재생 위치 변경" aria-label="재생 위치">
+                        <span id="time-total" class="w-9">0:00</span>
+                    </div>
+                </div>
+
+                <!-- Right: PC Volume Control -->
+                <div class="hidden md:flex items-center justify-end gap-2.5 w-1/3">
+                    <i class="fa-solid fa-volume-low text-zinc-400 text-xs"></i>
+                    <input id="volume-slider-pc" type="range" min="0" max="100" value="30" class="w-28 accent-white">
+                    <span id="vol-label-pc" class="text-xs font-mono text-zinc-400 w-9 text-right">30%</span>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Mobile Bottom Navigation Bar (Hidden on PC) -->
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 h-12 bg-[#09090b] border-t border-white/10 flex items-center justify-around z-40">
+        <button id="mnav-dashboard" onclick="switchTab('dashboard')" class="flex-1 h-full flex flex-col items-center justify-center gap-0.5 text-white font-semibold text-[11px]">
+            <i class="fa-solid fa-compact-disc text-sm"></i>
+            <span>뮤직</span>
+        </button>
+        <button id="mnav-status" onclick="switchTab('status')" class="flex-1 h-full flex flex-col items-center justify-center gap-0.5 text-zinc-500 text-[11px]">
+            <i class="fa-solid fa-signal text-sm"></i>
+            <span>상태</span>
+        </button>
+        <button id="mnav-admin" onclick="switchTab('admin')" class="flex-1 h-full flex flex-col items-center justify-center gap-0.5 text-zinc-500 text-[11px]">
+            <i class="fa-solid fa-shield-halved text-sm"></i>
+            <span>관리</span>
+        </button>
+    </nav>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 space-y-2 pointer-events-none"></div>
+
+    <script>
+        const DEFAULT_COVER = "data:image/svg+xml;utf8," + encodeURIComponent(
+            `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300">
+                <rect width="300" height="300" fill="#18181b"/>
+                <circle cx="150" cy="150" r="68" fill="none" stroke="#3f3f46" stroke-width="6"/>
+                <circle cx="150" cy="150" r="18" fill="#3f3f46"/>
+            </svg>`
+        );
+
+        let currentGuildId = null;
+        let isPaused = false;
+        let hasPlayingTrack = false;
+        let lastState = null;
+        let localPositionMs = 0;
+        let localDurationMs = 0;
+        let isVolumeDragging = false;
+        let isProgressDragging = false;
+        let isAdminVerified = false;
+        let isLoggedIn = false;
+        let currentTab = 'dashboard';
+        let isQueueDragging = false;
+
+        let userPrefs = {
+            autoCloseSearch: localStorage.getItem('pref_autoCloseSearch') === 'true',
+            compactQueue: localStorage.getItem('pref_compactQueue') === 'true'
+        };
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            setCoverImage('hero-cover', DEFAULT_COVER);
+            setCoverImage('bar-cover', DEFAULT_COVER);
+            initPreferencesUI();
+
+            document.addEventListener('click', () => {
+                document.getElementById('profile-menu-pc')?.classList.add('hidden');
+                document.getElementById('profile-menu-mobile')?.classList.add('hidden');
+            });
+
+            if (window.location.pathname === '/status') {
+                switchTab('status');
+            }
+
+            await loadMe();
+            await loadUptimeStatus();
+
+            if (isLoggedIn) {
+                await loadGuilds();
+            }
+
+            document.getElementById('guild-select').addEventListener('change', (e) => {
+                onGuildChange(e.target.value);
+            });
+            document.getElementById('guild-select-mobile').addEventListener('change', (e) => {
+                onGuildChange(e.target.value);
+            });
+
+            document.getElementById('search-input').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') searchTracks();
+            });
+
+            setupVolumeSlider('volume-slider-pc');
+            setupVolumeSlider('volume-slider-mobile');
+            setupProgressSlider();
+
+            // Polling loops (Auto-retries loadGuilds if currentGuildId is null)
+            setInterval(() => {
+                if (isLoggedIn) {
+                    if (!currentGuildId) {
+                        loadGuilds();
+                    } else {
+                        refreshGuildState();
+                    }
+                }
+            }, 2000);
+            setInterval(loadUptimeStatus, 30000);
+            setInterval(() => {
+                if (hasPlayingTrack && !isPaused && !isProgressDragging && localDurationMs > 0) {
+                    localPositionMs = Math.min(localDurationMs, localPositionMs + 1000);
+                    updateProgressUI(localPositionMs, localDurationMs);
+                }
+            }, 1000);
+        });
+
+        function toggleProfileMenu(type, event) {
+            if (event) event.stopPropagation();
+            const pcMenu = document.getElementById('profile-menu-pc');
+            const mobileMenu = document.getElementById('profile-menu-mobile');
+            if (type === 'pc') {
+                mobileMenu?.classList.add('hidden');
+                pcMenu?.classList.toggle('hidden');
+            } else {
+                pcMenu?.classList.add('hidden');
+                mobileMenu?.classList.toggle('hidden');
+            }
+        }
+
+        function initPreferencesUI() {
+            const autoCloseEl = document.getElementById('pref-auto-close-search');
+            const compactEl = document.getElementById('pref-compact-queue');
+            if (autoCloseEl) autoCloseEl.checked = userPrefs.autoCloseSearch;
+            if (compactEl) compactEl.checked = userPrefs.compactQueue;
+        }
+
+        function openSettingsModal() {
+            document.getElementById('profile-menu-pc')?.classList.add('hidden');
+            document.getElementById('profile-menu-mobile')?.classList.add('hidden');
+            initPreferencesUI();
+            document.getElementById('settings-modal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settings-modal').classList.add('hidden');
+        }
+
+        function saveUserPreferences() {
+            userPrefs.autoCloseSearch = document.getElementById('pref-auto-close-search').checked;
+            userPrefs.compactQueue = document.getElementById('pref-compact-queue').checked;
+            localStorage.setItem('pref_autoCloseSearch', userPrefs.autoCloseSearch);
+            localStorage.setItem('pref_compactQueue', userPrefs.compactQueue);
+            if (lastState) updateUI(lastState);
+            showToast('설정이 저장되었습니다.');
+        }
+
+        function setCoverImage(elementId, url) {
+            const img = document.getElementById(elementId);
+            if (!img) return;
+            const target = (url && url.trim() !== '') ? url : DEFAULT_COVER;
+            if (img.getAttribute('data-current-src') !== target) {
+                img.setAttribute('data-current-src', target);
+                img.src = target;
+            }
+        }
+
+        function setupVolumeSlider(sliderId) {
+            const slider = document.getElementById(sliderId);
+            if (!slider) return;
+            slider.addEventListener('input', (e) => {
+                isVolumeDragging = true;
+                syncVolumeLabels(e.target.value);
+            });
+            slider.addEventListener('change', async (e) => {
+                const vol = parseInt(e.target.value, 10);
+                syncVolumeLabels(vol);
+                await setVolume(vol);
+                isVolumeDragging = false;
+            });
+        }
+
+        function syncVolumeLabels(val) {
+            document.getElementById('vol-label-pc').textContent = `${val}%`;
+            document.getElementById('vol-label-mobile').textContent = `${val}%`;
+            document.getElementById('volume-slider-pc').value = val;
+            document.getElementById('volume-slider-mobile').value = val;
+        }
+
+        function setupProgressSlider() {
+            const slider = document.getElementById('progress-slider');
+            if (!slider) return;
+
+            slider.addEventListener('input', (e) => {
+                isProgressDragging = true;
+                const positionMs = Math.round((Number(e.target.value) / 1000) * localDurationMs);
+                document.getElementById('time-current').textContent = formatTime(positionMs);
+            });
+
+            slider.addEventListener('change', async (e) => {
+                const positionMs = Math.round((Number(e.target.value) / 1000) * localDurationMs);
+                await seekTrack(positionMs);
+                isProgressDragging = false;
+            });
+
+            slider.addEventListener('pointercancel', () => {
+                isProgressDragging = false;
+                if (lastState) updateProgressUI(localPositionMs, localDurationMs);
+            });
+        }
+
+        function switchTab(tab) {
+            currentTab = tab;
+            const views = ['dashboard', 'status', 'admin'];
+            views.forEach(v => {
+                document.getElementById(`view-${v}`).classList.toggle('hidden', v !== tab);
+            });
+
+            const topBar = document.getElementById('top-action-bar');
+            if (topBar) {
+                topBar.classList.toggle('hidden', tab !== 'dashboard');
+            }
+
+            views.forEach(v => {
+                const btn = document.getElementById(`nav-${v}`);
+                if (!btn) return;
+                if (v === tab) {
+                    btn.className = "w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-white text-black font-semibold text-sm transition";
+                } else {
+                    btn.className = "w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-zinc-400 hover:text-white hover:bg-white/5 font-medium text-sm transition";
+                }
+            });
+
+            views.forEach(v => {
+                const mbtn = document.getElementById(`mnav-${v}`);
+                if (!mbtn) return;
+                if (v === tab) {
+                    mbtn.className = "flex-1 h-full flex flex-col items-center justify-center gap-0.5 text-white font-semibold text-[11px]";
+                } else {
+                    mbtn.className = "flex-1 h-full flex flex-col items-center justify-center gap-0.5 text-zinc-500 text-[11px]";
+                }
+            });
+
+            if (tab === 'status') {
+                loadUptimeStatus();
+            }
+        }
+
+        function showToast(msg, isError = false) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `px-4 py-2.5 rounded-xl shadow-2xl border text-xs font-medium flex items-center gap-2 transition-all duration-300 ${
+                isError ? 'bg-zinc-900 border-red-500/40 text-red-300' : 'bg-white border-white text-black'
+            }`;
+            toast.innerHTML = `<i class="fa-solid ${isError ? 'fa-circle-exclamation text-red-400' : 'fa-circle-check'}"></i> <span>${escapeHtml(msg)}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        async function apiFetch(url, options = {}) {
+            const res = await fetch(url, options);
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || data.ok === false) {
+                throw new Error(data.error || `요청 실패 (${res.status})`);
+            }
+            return data;
+        }
+
+        async function loadMe() {
+            try {
+                const me = await apiFetch('/api/me');
+                isLoggedIn = true;
+                document.getElementById('user-name').textContent = me.username || '사용자';
+                const mobileNameEl = document.getElementById('user-name-mobile');
+                if (mobileNameEl) mobileNameEl.textContent = me.username || '사용자';
+
+                if (me.avatar && me.id) {
+                    const avatarUrl = `https://cdn.discordapp.com/avatars/${me.id}/${me.avatar}.png`;
+                    document.getElementById('user-avatar').src = avatarUrl;
+                    document.getElementById('user-avatar-mobile').src = avatarUrl;
+                }
+
+                if (me.botName) {
+                    document.getElementById('pc-bot-name').textContent = me.botName;
+                    document.getElementById('mobile-bot-name').textContent = me.botName;
+                    document.title = `${me.botName} - Dashboard`;
+                }
+                if (me.botAvatar) {
+                    const pcAvatar = document.getElementById('pc-bot-avatar');
+                    const mobAvatar = document.getElementById('mobile-bot-avatar');
+                    pcAvatar.src = me.botAvatar;
+                    mobAvatar.src = me.botAvatar;
+                    pcAvatar.classList.remove('hidden');
+                    mobAvatar.classList.remove('hidden');
+                    document.getElementById('pc-bot-icon').classList.add('hidden');
+                    document.getElementById('mobile-bot-icon').classList.add('hidden');
+                }
+
+                isAdminVerified = !!me.adminVerified;
+                updateAdminLockUI();
+            } catch (e) {
+                isLoggedIn = false;
+                document.getElementById('status-login-btn').classList.remove('hidden');
+                if (window.location.pathname !== '/status') {
+                    window.location.href = '/login';
+                }
+            }
+        }
+
+        async function loadUptimeStatus() {
+            try {
+                const data = await apiFetch('/api/uptime');
+                document.getElementById('uptime-percent').textContent = `${data.uptimePercent.toFixed(2)}%`;
+                document.getElementById('uptime-duration').textContent = formatUptimeDuration(data.uptimeMs || 0);
+                document.getElementById('uptime-ping').textContent = data.pingMs >= 0 ? `${data.pingMs} ms` : '측정 중';
+
+                const barsContainer = document.getElementById('uptime-bars');
+                const hoverLabel = document.getElementById('uptime-hover-label');
+                barsContainer.innerHTML = '';
+
+                (data.hours || []).forEach(item => {
+                    const bar = document.createElement('div');
+                    let colorClass = 'bg-zinc-800';
+                    let statusText = '기록 이전';
+                    if (item.status === 'UP') {
+                        colorClass = 'bg-white hover:bg-zinc-200';
+                        statusText = `정상 가동 (${item.upMinutes}분)`;
+                    } else if (item.status === 'PARTIAL') {
+                        colorClass = 'bg-zinc-400 hover:bg-zinc-300';
+                        statusText = `재시작/부분 가동 (${item.upMinutes}분 가동)`;
+                    } else if (item.status === 'DOWN') {
+                        colorClass = 'bg-red-500/80 hover:bg-red-400';
+                        statusText = '오프라인 (꺼짐)';
+                    }
+
+                    bar.className = `${colorClass} rounded-[2px] transition cursor-pointer`;
+                    const dateStr = formatHourTimestamp(item.timestampMs);
+                    bar.title = `${dateStr} - ${statusText}`;
+                    bar.addEventListener('mouseenter', () => {
+                        hoverLabel.textContent = `${dateStr} : ${statusText}`;
+                    });
+                    barsContainer.appendChild(bar);
+                });
+
+                const bootsList = document.getElementById('uptime-boots-list');
+                const boots = data.boots || [];
+                if (boots.length === 0) {
+                    bootsList.innerHTML = '<div class="text-zinc-500 py-2">기록된 시작 이력이 없습니다.</div>';
+                } else {
+                    bootsList.innerHTML = boots.slice().reverse().map((ts, idx) => `
+                        <div class="flex items-center justify-between bg-zinc-900/60 border border-white/5 px-3.5 py-2 rounded-xl">
+                            <span class="flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full ${idx === 0 ? 'bg-emerald-400' : 'bg-zinc-500'}"></span>
+                                <span class="font-medium text-white">${idx === 0 ? '현재 실행 세션 시작' : '이전 봇 부팅 기록'}</span>
+                            </span>
+                            <span class="font-mono text-zinc-400">${new Date(ts).toLocaleString('ko-KR')}</span>
+                        </div>
+                    `).join('');
+                }
+            } catch (e) {
+                console.error('Uptime load error:', e);
+            }
+        }
+
+        function updateAdminLockUI() {
+            document.getElementById('admin-lock-screen').classList.toggle('hidden', isAdminVerified);
+            document.getElementById('admin-content-screen').classList.toggle('hidden', !isAdminVerified);
+        }
+
+        async function submitAdminPassword(e) {
+            e.preventDefault();
+            const input = document.getElementById('admin-password-input');
+            const errEl = document.getElementById('admin-error-msg');
+            errEl.classList.add('hidden');
+            try {
+                await apiFetch('/api/admin/verify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password: input.value })
+                });
+                isAdminVerified = true;
+                input.value = '';
+                updateAdminLockUI();
+                showToast('관리자 페이지 잠금이 해제되었습니다.');
+            } catch (err) {
+                errEl.textContent = err.message;
+                errEl.classList.remove('hidden');
+            }
+        }
+
+        async function loadGuilds() {
+            try {
+                const data = await apiFetch('/api/guilds');
+                const selectPc = document.getElementById('guild-select');
+                const selectMob = document.getElementById('guild-select-mobile');
+                selectPc.innerHTML = '';
+                selectMob.innerHTML = '';
+
+                if (!data.guilds || data.guilds.length === 0) {
+                    const emptyOpt = '<option value="">함께 있는 서버가 없습니다</option>';
+                    selectPc.innerHTML = emptyOpt;
+                    selectMob.innerHTML = emptyOpt;
+                    return;
+                }
+
+                data.guilds.forEach(g => {
+                    const opt1 = document.createElement('option');
+                    opt1.value = g.id;
+                    opt1.textContent = g.bot ? `${g.name} · ${g.bot}` : g.name;
+                    selectPc.appendChild(opt1);
+
+                    const opt2 = document.createElement('option');
+                    opt2.value = g.id;
+                    opt2.textContent = g.bot ? `${g.name} · ${g.bot}` : g.name;
+                    selectMob.appendChild(opt2);
+                });
+
+                onGuildChange(data.guilds[0].id);
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        async function onGuildChange(guildId) {
+            if (!guildId) return;
+            currentGuildId = guildId;
+            document.getElementById('guild-select').value = guildId;
+            document.getElementById('guild-select-mobile').value = guildId;
+            await loadVoiceChannels();
+            await refreshGuildState();
+        }
+
+        async function loadVoiceChannels() {
+            if (!currentGuildId) return;
+            try {
+                const data = await apiFetch(`/api/guilds/${currentGuildId}/voice-channels`);
+                const select = document.getElementById('voice-channel-select');
+                select.innerHTML = '<option value="">음성 채널 선택 (내 채널 자동감지)</option>';
+                (data.channels || []).forEach(ch => {
+                    const opt = document.createElement('option');
+                    opt.value = ch.id;
+                    opt.textContent = `🔊 ${ch.name}`;
+                    select.appendChild(opt);
+                });
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        async function refreshGuildState() {
+            if (!currentGuildId) return;
+            try {
+                const state = await apiFetch(`/api/guilds/${currentGuildId}`);
+                lastState = state;
+                updateUI(state);
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function updateUI(state) {
+            const voiceEl = document.getElementById('stat-voice');
+            if (state.connected) {
+                voiceEl.textContent = '연결됨 (온라인)';
+                voiceEl.className = 'text-base font-bold text-white';
+            } else {
+                voiceEl.textContent = '미연결 (대기 중)';
+                voiceEl.className = 'text-base font-bold text-zinc-500';
+            }
+
+            const lavaEl = document.getElementById('stat-lavalink');
+            if (state.lavalinkConnected) {
+                lavaEl.textContent = '정상 연결됨';
+                lavaEl.className = 'text-base font-bold text-white';
+            } else {
+                lavaEl.textContent = '연결 대기 / 오프라인';
+                lavaEl.className = 'text-base font-bold text-zinc-500';
+            }
+
+            const permEl = document.getElementById('stat-permission');
+            const canControlVolume = Boolean(state.volumeAllowed);
+            if (canControlVolume) {
+                permEl.textContent = '제어 가능 (같은 채널)';
+                permEl.className = 'text-base font-bold text-white';
+            } else {
+                permEl.textContent = '읽기 전용 (음성채널 입장 필요)';
+                permEl.className = 'text-base font-bold text-zinc-500';
+            }
+
+            if (state.guild) {
+                document.getElementById('admin-guild-name').textContent = state.guild.name || '-';
+                document.getElementById('admin-guild-id').textContent = state.guild.id || '-';
+            }
+            document.getElementById('admin-volume').textContent = `${state.volume ?? 30}%`;
+            document.getElementById('admin-queue-size').textContent = `${(state.queue || []).length}곡`;
+
+            const historyList = document.getElementById('admin-history-list');
+            const historyItems = state.history || [];
+            document.getElementById('admin-history-count').textContent = historyItems.length;
+            if (historyItems.length === 0) {
+                historyList.innerHTML = '<div class="text-center py-8 text-zinc-500 text-xs">아직 재생된 노래 기록이 없습니다.</div>';
+            } else {
+                historyList.innerHTML = historyItems.map((item, idx) => `
+                    <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-zinc-900/70 border border-white/5">
+                        <div class="flex items-center gap-3 min-w-0 flex-1">
+                            <span class="text-xs font-mono text-zinc-500 w-5 text-center shrink-0">${idx + 1}</span>
+                            <img src="${escapeHtml(item.artworkUrl || DEFAULT_COVER)}" alt="Thumb" class="w-10 h-10 rounded-lg object-cover shrink-0 border border-white/10 bg-zinc-900">
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs md:text-sm font-medium text-white truncate">${escapeHtml(item.title)}</p>
+                                <p class="text-[11px] text-zinc-400 truncate">
+                                    ${escapeHtml(item.author)} · <span class="text-zinc-200 font-medium"><i class="fa-solid fa-user text-[10px] mr-1"></i>신청자: ${escapeHtml(item.requestedBy || '알 수 없음')}</span>
+                                </p>
+                            </div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <span class="text-[11px] font-mono text-zinc-400 block">${formatTime(item.durationMs)}</span>
+                            <span class="text-[10px] font-mono text-zinc-500 block">${item.playedAtMs ? new Date(item.playedAtMs).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : ''}</span>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            const sliderPc = document.getElementById('volume-slider-pc');
+            const sliderMob = document.getElementById('volume-slider-mobile');
+            sliderPc.disabled = !canControlVolume;
+            sliderMob.disabled = !canControlVolume;
+            const progressSlider = document.getElementById('progress-slider');
+            progressSlider.disabled = !canControlVolume || !state.playing;
+            if (!isVolumeDragging && typeof state.volume === 'number') {
+                syncVolumeLabels(state.volume);
+            }
+
+            isPaused = Boolean(state.paused);
+            if (state.playing && state.playing.title) {
+                hasPlayingTrack = true;
+                const cover = (state.playing.artworkUrl && state.playing.artworkUrl.trim() !== '')
+                    ? state.playing.artworkUrl
+                    : DEFAULT_COVER;
+
+                setCoverImage('hero-cover', cover);
+                setCoverImage('bar-cover', cover);
+
+                document.getElementById('hero-title').textContent = state.playing.title;
+                document.getElementById('hero-author').textContent = state.playing.author || '알 수 없는 아티스트';
+                document.getElementById('hero-requester').innerHTML = `<i class="fa-solid fa-user text-zinc-500 shrink-0"></i> <span class="truncate">신청자: ${escapeHtml(state.playing.requestedBy || '알 수 없음')}</span>`;
+
+                document.getElementById('bar-title').textContent = state.playing.title;
+                document.getElementById('bar-author').textContent = state.playing.author || '-';
+
+                document.getElementById('playing-indicator').classList.toggle('hidden', isPaused);
+                document.getElementById('status-dot').className = isPaused
+                    ? 'w-1.5 h-1.5 rounded-full bg-zinc-400'
+                    : 'w-1.5 h-1.5 rounded-full bg-white animate-ping';
+                document.getElementById('status-badge').textContent = isPaused ? 'PAUSED' : 'NOW PLAYING';
+
+                localPositionMs = state.positionMs || 0;
+                localDurationMs = state.playing.durationMs || 0;
+                updateProgressUI(localPositionMs, localDurationMs);
+            } else {
+                hasPlayingTrack = false;
+                setCoverImage('hero-cover', DEFAULT_COVER);
+                setCoverImage('bar-cover', DEFAULT_COVER);
+
+                document.getElementById('hero-title').textContent = '재생 중인 곡이 없습니다';
+                document.getElementById('hero-author').textContent = '상단 검색창에서 노래를 검색해 추가해보세요';
+                document.getElementById('hero-requester').innerHTML = `<i class="fa-solid fa-user text-zinc-500 shrink-0"></i> <span class="truncate">신청자: -</span>`;
+
+                document.getElementById('bar-title').textContent = '재생 중인 곡 없음';
+                document.getElementById('bar-author').textContent = '-';
+
+                document.getElementById('playing-indicator').classList.add('hidden');
+                document.getElementById('status-dot').className = 'w-1.5 h-1.5 rounded-full bg-zinc-600';
+                document.getElementById('status-badge').textContent = 'IDLE';
+
+                localPositionMs = 0;
+                localDurationMs = 0;
+                updateProgressUI(0, 0);
+            }
+
+            const playIcon = document.getElementById('icon-play-pause');
+            if (hasPlayingTrack && !isPaused) {
+                playIcon.className = 'fa-solid fa-pause text-xs md:text-sm';
+            } else {
+                playIcon.className = 'fa-solid fa-play text-xs md:text-sm ml-0.5';
+            }
+
+            const repeatMode = ['OFF', 'TRACK', 'QUEUE'].includes(state.repeatMode) ? state.repeatMode : 'OFF';
+            const repeatButton = document.getElementById('btn-repeat');
+            const repeatIcon = document.getElementById('icon-repeat');
+            const repeatLabels = { OFF: '반복 해제', TRACK: '한 곡 반복', QUEUE: '대기열 전체 반복' };
+            repeatButton.title = `${repeatLabels[repeatMode]} · 클릭하여 변경`;
+            repeatButton.setAttribute('aria-label', repeatLabels[repeatMode]);
+            repeatButton.className = `w-8 h-8 rounded-full flex items-center justify-center transition ${repeatMode === 'OFF' ? 'text-zinc-500 hover:text-white' : 'text-white bg-white/15 hover:bg-white/25'}`;
+            repeatIcon.className = `fa-solid ${repeatMode === 'TRACK' ? 'fa-repeat' : 'fa-repeat'} text-sm`;
+            repeatIcon.classList.toggle('text-[10px]', repeatMode === 'TRACK');
+            repeatIcon.classList.toggle('after:content-[\'1\']', repeatMode === 'TRACK');
+
+            const queue = state.queue || [];
+            document.getElementById('queue-count').textContent = queue.length;
+            const queueList = document.getElementById('queue-list');
+
+            if (isQueueDragging) return;
+
+            if (queue.length === 0) {
+                queueList.innerHTML = `<div class="text-center py-10 text-zinc-500 text-xs md:text-sm">대기열이 비어 있습니다.</div>`;
+            } else {
+                const padClass = userPrefs.compactQueue ? 'p-1.5' : 'p-2.5';
+                const imgSizeClass = userPrefs.compactQueue ? 'w-8 h-8' : 'w-10 h-10';
+                queueList.innerHTML = queue.map((t, idx) => `
+                    <div data-queue-index="${idx}" draggable="true" class="queue-item flex items-center justify-between gap-3 ${padClass} rounded-xl bg-zinc-900/60 hover:bg-zinc-900 border border-white/5 transition group">
+                        <div class="flex items-center gap-3 min-w-0 flex-1">
+                            <button type="button" class="queue-drag-handle p-1 text-zinc-600 hover:text-white cursor-grab active:cursor-grabbing shrink-0" title="끌어서 순서 변경" aria-label="대기열 순서 변경" style="touch-action:none">
+                                <i class="fa-solid fa-grip-vertical text-xs"></i>
+                            </button>
+                            <span class="text-xs font-mono text-zinc-500 w-5 text-center shrink-0">${idx + 1}</span>
+                            <img src="${escapeHtml(t.artworkUrl || DEFAULT_COVER)}" alt="Thumb" class="${imgSizeClass} rounded-lg object-cover shrink-0 border border-white/10 bg-zinc-900">
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs md:text-sm font-medium text-white truncate">${escapeHtml(t.title)}</p>
+                                <p class="text-[11px] text-zinc-400 truncate">${escapeHtml(t.author)} · 신청: ${escapeHtml(t.requestedBy || '-')}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <span class="text-xs font-mono text-zinc-500 mr-1 hidden sm:inline">${formatTime(t.durationMs)}</span>
+                            <button onclick="playQueueIndex(${idx})" class="p-2 rounded-lg bg-white/5 hover:bg-white hover:text-black text-zinc-300 transition text-xs" title="지금 재생">
+                                <i class="fa-solid fa-play"></i>
+                            </button>
+                            <button onclick="removeQueueIndex(${idx})" class="p-2 rounded-lg bg-white/5 hover:bg-zinc-700 text-zinc-400 hover:text-white transition text-xs" title="삭제">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+                setupQueueDragAndDrop();
+            }
+        }
+
+        function updateProgressUI(posMs, durMs) {
+            if (!isProgressDragging) {
+                document.getElementById('time-current').textContent = formatTime(posMs);
+            }
+            document.getElementById('time-total').textContent = formatTime(durMs);
+            const slider = document.getElementById('progress-slider');
+            if (slider && !isProgressDragging) {
+                slider.value = durMs > 0 ? String(Math.round((posMs / durMs) * 1000)) : '0';
+            }
+        }
+
+        async function joinVoiceChannel() {
+            if (!currentGuildId) return;
+            const channelId = document.getElementById('voice-channel-select').value;
+            try {
+                await apiFetch(`/api/guilds/${currentGuildId}/join`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ channelId })
+                });
+                showToast('음성 채널에 입장했습니다.');
+                refreshGuildState();
+            } catch (e) {
+                showToast(e.message, true);
+            }
+        }
+
+        async function searchTracks() {
+            if (!currentGuildId) return;
+            const query = document.getElementById('search-input').value.trim();
+            if (!query) return showToast('검색어를 입력해주세요.', true);
+
+            try {
+                const data = await apiFetch(`/api/guilds/${currentGuildId}/search`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query })
+                });
+
+                const box = document.getElementById('search-results-box');
+                const list = document.getElementById('search-results-list');
+                const results = data.results || [];
+
+                if (results.length === 0) {
+                    showToast('검색 결과가 없습니다.', true);
+                    return;
+                }
+
+                box.classList.remove('hidden');
+                list.innerHTML = results.map(r => `
+                    <div class="flex items-center justify-between gap-3 p-2 rounded-xl hover:bg-white/5 border border-transparent hover:border-white/10 transition">
+                        <div class="flex items-center gap-3 min-w-0 flex-1">
+                            <img src="${escapeHtml(r.artworkUrl || DEFAULT_COVER)}" class="w-10 h-10 rounded-lg object-cover shrink-0 border border-white/10 bg-zinc-900">
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs md:text-sm font-medium text-white truncate">${escapeHtml(r.title)}</p>
+                                <p class="text-[11px] text-zinc-400 truncate">${escapeHtml(r.author)} · ${formatTime(r.durationMs)}</p>
+                            </div>
+                        </div>
+                        <button onclick="addTrackFromSearch('${r.id}')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-zinc-200 text-black text-xs font-semibold shrink-0 transition">
+                            + 담기
+                        </button>
+                    </div>
+                `).join('');
+            } catch (e) {
+                showToast(e.message, true);
+            }
+        }
+
+        function closeSearchResults() {
+            document.getElementById('search-results-box').classList.add('hidden');
+        }
+
+        async function addTrackFromSearch(searchId) {
+            if (!currentGuildId) return;
+            try {
+                await apiFetch(`/api/guilds/${currentGuildId}/queue`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ searchId })
+                });
+                showToast('트랙을 대기열에 추가했습니다.');
+                if (userPrefs.autoCloseSearch) {
+                    closeSearchResults();
+                }
+                refreshGuildState();
+            } catch (e) {
+                showToast(e.message, true);
+            }
+        }
+
+        async function togglePlayPause() {
+            if (!currentGuildId) return;
+            try {
+                const endpoint = isPaused ? 'resume' : 'pause';
+                await apiFetch(`/api/guilds/${currentGuildId}/${endpoint}`, { method: 'POST' });
+                refreshGuildState();
+            } catch (e) {
+                showToast(e.message, true);
+            }
+        }
+
+        async function skipTrack() {
+            if (!currentGuildId) return;
+            try {
+                await apiFetch(`/api/guilds/${currentGuildId}/skip`, { method: 'POST' });
+                showToast('현재 곡을 스킵했습니다.');
+                await refreshGuildState();
+            } catch (e) {
+                showToast(e.message, true);
+            }
+        }
+
+        async function cycleRepeatMode() {
+            if (!currentGuildId) return;
+            try {
+                const result = await apiFetch(`/api/guilds/${currentGuildId}/repeat`, { method: 'POST' });
+                showToast(`반복 모드: ${{ OFF: '해제', TRACK: '한 곡 반복', QUEUE: '대기열 전체 반복' }[result.repeatMode] || '해제'}`);
+                await refreshGuildState();
+            } catch (e) {
+                showToast(e.message, true);
+            }
+        }
+
+        async function setVolume(volume) {
+            if (!currentGuildId) return;
+            try {
+                await apiFetch(`/api/guilds/${currentGuildId}/volume`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ volume })
+                });
+            } catch (e) {
+                showToast(e.message, true);
+                refreshGuildState();
+            }
+        }
+
+        async function seekTrack(positionMs) {
+            if (!currentGuildId || localDurationMs <= 0) {
+                isProgressDragging = false;
+                return;
+            }
+            try {
+                await apiFetch(`/api/guilds/${currentGuildId}/seek`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ positionMs })
+                });
+                localPositionMs = positionMs;
+                updateProgressUI(positionMs, localDurationMs);
+                await refreshGuildState();
+            } catch (e) {
+                showToast(e.message, true);
+                if (lastState) updateUI(lastState);
+            }
+        }
+
+        async function playQueueIndex(index) {
+            if (!currentGuildId) return;
+            try {
+                await apiFetch(`/api/guilds/${currentGuildId}/queue-play`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ index })
+                });
+                showToast('선택한 곡을 바로 재생합니다.');
+                refreshGuildState();
+            } catch (e) {
+                showToast(e.message, true);
+            }
+        }
+
+        async function removeQueueIndex(index) {
+            if (!currentGuildId) return;
+            try {
+                await apiFetch(`/api/guilds/${currentGuildId}/queue-remove`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ index })
+                });
+                refreshGuildState();
+            } catch (e) {
+                showToast(e.message, true);
+            }
+        }
+
+        function setupQueueDragAndDrop() {
+            const queueList = document.getElementById('queue-list');
+            if (!queueList) return;
+
+            queueList.querySelectorAll('.queue-item').forEach((item) => {
+                item.addEventListener('dragstart', (event) => {
+                    isQueueDragging = true;
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', item.dataset.queueIndex);
+                    item.classList.add('opacity-50');
+                });
+
+                item.addEventListener('dragend', () => {
+                    item.classList.remove('opacity-50');
+                    queueList.querySelectorAll('.queue-item').forEach((row) => {
+                        row.classList.remove('ring-1', 'ring-white/40');
+                    });
+                    if (!item.dataset.queueMovePending) isQueueDragging = false;
+                });
+
+                item.addEventListener('dragover', (event) => {
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = 'move';
+                    queueList.querySelectorAll('.queue-item').forEach((row) => {
+                        row.classList.remove('ring-1', 'ring-white/40');
+                    });
+                    item.classList.add('ring-1', 'ring-white/40');
+                });
+
+                item.addEventListener('drop', (event) => {
+                    event.preventDefault();
+                    const fromIndex = Number(event.dataTransfer.getData('text/plain'));
+                    const toIndex = Number(item.dataset.queueIndex);
+                    queueList.querySelectorAll('.queue-item').forEach((row) => {
+                        row.classList.remove('ring-1', 'ring-white/40');
+                    });
+                    if (Number.isInteger(fromIndex) && Number.isInteger(toIndex) && fromIndex !== toIndex) {
+                        item.dataset.queueMovePending = 'true';
+                        moveQueueIndex(fromIndex, toIndex);
+                    } else {
+                        isQueueDragging = false;
+                        if (lastState) updateUI(lastState);
+                    }
+                });
+
+                const handle = item.querySelector('.queue-drag-handle');
+                if (!handle) return;
+
+                handle.addEventListener('pointerdown', (event) => {
+                    if (event.pointerType === 'mouse') return;
+                    event.preventDefault();
+                    isQueueDragging = true;
+                    handle.setPointerCapture(event.pointerId);
+                    handle.dataset.queuePointerFrom = item.dataset.queueIndex;
+                    item.classList.add('opacity-50');
+                });
+
+                handle.addEventListener('pointermove', (event) => {
+                    if (!handle.hasPointerCapture(event.pointerId)) return;
+                    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('.queue-item');
+                    queueList.querySelectorAll('.queue-item').forEach((row) => {
+                        row.classList.remove('ring-1', 'ring-white/40');
+                    });
+                    if (target && queueList.contains(target)) {
+                        target.classList.add('ring-1', 'ring-white/40');
+                        handle.dataset.queuePointerTo = target.dataset.queueIndex;
+                    }
+                });
+
+                handle.addEventListener('pointerup', (event) => {
+                    if (!handle.dataset.queuePointerFrom) return;
+                    const fromIndex = Number(handle.dataset.queuePointerFrom);
+                    const toIndex = Number(handle.dataset.queuePointerTo);
+                    delete handle.dataset.queuePointerFrom;
+                    delete handle.dataset.queuePointerTo;
+                    item.classList.remove('opacity-50');
+                    queueList.querySelectorAll('.queue-item').forEach((row) => {
+                        row.classList.remove('ring-1', 'ring-white/40');
+                    });
+                    if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+                    if (Number.isInteger(toIndex) && fromIndex !== toIndex) {
+                        moveQueueIndex(fromIndex, toIndex);
+                    } else {
+                        isQueueDragging = false;
+                        if (lastState) updateUI(lastState);
+                    }
+                });
+
+                handle.addEventListener('pointercancel', () => {
+                    delete handle.dataset.queuePointerFrom;
+                    delete handle.dataset.queuePointerTo;
+                    item.classList.remove('opacity-50');
+                    isQueueDragging = false;
+                    if (lastState) updateUI(lastState);
+                });
+            });
+        }
+
+        function reorderQueueDom(fromIndex, toIndex) {
+            const queueList = document.getElementById('queue-list');
+            if (!queueList) return;
+            const items = Array.from(queueList.querySelectorAll('.queue-item'));
+            if (fromIndex < 0 || toIndex < 0 || fromIndex >= items.length || toIndex >= items.length) return;
+            const moving = items[fromIndex];
+            moving.remove();
+            const remaining = Array.from(queueList.querySelectorAll('.queue-item'));
+            if (remaining[toIndex]) {
+                queueList.insertBefore(moving, remaining[toIndex]);
+            } else {
+                queueList.appendChild(moving);
+            }
+            Array.from(queueList.querySelectorAll('.queue-item')).forEach((item, idx) => {
+                item.dataset.queueIndex = String(idx);
+                const number = item.querySelector('.w-5');
+                if (number) number.textContent = String(idx + 1);
+            });
+        }
+
+        async function moveQueueIndex(fromIndex, toIndex) {
+            if (!currentGuildId || !Number.isInteger(fromIndex) || !Number.isInteger(toIndex) || fromIndex === toIndex) {
+                isQueueDragging = false;
+                return;
+            }
+            isQueueDragging = true;
+            reorderQueueDom(fromIndex, toIndex);
+            try {
+                await apiFetch(`/api/guilds/${currentGuildId}/queue-move`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ fromIndex, toIndex })
+                });
+                showToast('대기열 순서를 변경했습니다.');
+            } catch (e) {
+                showToast(e.message, true);
+            } finally {
+                isQueueDragging = false;
+                await refreshGuildState();
+            }
+        }
+
+        async function clearQueue() {
+            if (!currentGuildId) return;
+            try {
+                await apiFetch(`/api/guilds/${currentGuildId}/queue`, { method: 'DELETE' });
+                showToast('대기열을 모두 비웠습니다.');
+                refreshGuildState();
+            } catch (e) {
+                showToast(e.message, true);
+            }
+        }
+
+        function formatTime(ms) {
+            if (!ms || ms <= 0) return '0:00';
+            const totalSec = Math.floor(ms / 1000);
+            const min = Math.floor(totalSec / 60);
+            const sec = totalSec % 60;
+            return `${min}:${sec < 10 ? '0' : ''}${sec}`;
+        }
+
+        function formatUptimeDuration(ms) {
+            const totalMinutes = Math.floor(ms / 60000);
+            const days = Math.floor(totalMinutes / (60 * 24));
+            const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+            const mins = totalMinutes % 60;
+            if (days > 0) return `${days}일 ${hours}시간 ${mins}분`;
+            if (hours > 0) return `${hours}시간 ${mins}분`;
+            return `${mins}분`;
+        }
+
+        function formatHourTimestamp(ts) {
+            const d = new Date(ts);
+            return `${d.getMonth() + 1}월 ${d.getDate()}일 ${d.getHours()}시`;
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Build output and Gradle cache
+.gradle/
+build/
+
+# Runtime data
+*.log
+*.pid
+uptime_history.json
+
+# Local Lavalink installation and configuration
+lavalink/*.jar
+lavalink/*.yml
+!lavalink/application.example.yml
+lavalink/**/*.log
+lavalink/**/*.out
+lavalink/logs/
+lavalink/plugins/
+
+# Local machine data and downloaded installers
+.ssh/
+immich-data/
+cloudflared.deb
