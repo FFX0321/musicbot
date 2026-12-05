@@ -1,6 +1,7 @@
 # Music Bot
 
 Discord 음악 봇과 웹 대시보드입니다. Java 17 이상과 Lavalink 4를 사용하며, Gradle Wrapper로 빌드합니다.
+(Grok을 활용해 제작되었습니다.)
 
 ## 주요 기능
 
