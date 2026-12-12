@@ -1,7 +1,7 @@
 # Music Bot
 
 Discord 음악 봇과 웹 대시보드입니다. Java 17 이상과 Lavalink 4를 사용하며, Gradle Wrapper로 빌드합니다.
-(Grok을 활용해 제작되었습니다.)
+
 
 ## 주요 기능
 
@@ -111,3 +111,11 @@ docker compose down
 - `.env`, `lavalink/application.yml`, 로그, 빌드 결과물, PID 파일, 로컬 Lavalink 바이너리 및 개인 데이터는 공개 저장소에 포함하지 않습니다.
 - 토큰이나 비밀값을 실수로 공개 저장소에 올렸다면 파일을 지우는 것만으로는 충분하지 않습니다. Discord Developer Portal에서 해당 자격 증명을 즉시 재발급하고, 이전 커밋에도 값이 포함됐는지 확인하세요.
 - Lavalink 기본 포트와 대시보드 포트는 로컬 전용으로 유지하고, 공개 네트워크에서는 방화벽과 HTTPS reverse proxy를 구성하세요.
+
+
+## Updates
+### 2026-12-13
+한국어 명령어 입력 지원
+ex.)
+!재생 -> !wotod
+!대기열 -> !eorlduf
