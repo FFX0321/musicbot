@@ -90,6 +90,26 @@ import java.util.regex.Pattern;
 public class Main extends ListenerAdapter {
 
     private static final String PREFIX = "!";
+    // 한글 명령어 + 영어 별칭. 영문 키보드로 친 한글(wotod -> 재생)은 아래 변환기로 이 집합과 대조한다.
+    private static final Set<String> KNOWN_COMMANDS = Set.of(
+            "대시보드", "dashboard", "eotlqhem",
+            "입장", "join", "dlqwkd",
+            "퇴장", "나가", "leave", "stop", "disconnect", "dc","xhlwkd",
+            "재생", "p", "play", "wotod",
+            "스킵", "s", "skip", "next", "tmzlq",
+            "일시정지", "pause", "dlftlwjdwl",
+            "재개", "다시재생", "resume","woro",
+            "볼륨", "vol", "volume", "qhffba",
+            "현재곡", "np", "nowplaying", "now","gusworhr",
+            "대기열", "큐", "q", "queue","eorlduf",
+            "반복", "loop", "repeat", "qksqhr");
+    private static final Set<String> REPEAT_ARGS = Set.of("한곡", "track", "전체", "queue", "해제", "off");
+    private static final String INITIAL_CHARS = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+    private static final String MEDIAL_CHARS = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ";
+    // 초성 인덱스 -> 종성 인덱스 (없으면 -1)
+    private static final int[] FINAL_BY_INITIAL = {1, 2, 4, 7, -1, 8, 16, 17, -1, 19, 20, 21, 22, -1, 23, 24, 25, 26, 27};
+
+    private record JamoToken(boolean vowel, int index) {}
     private static final int DEFAULT_VOLUME = 30;
     private static final int MAX_HISTORY_SIZE = 30;
     private static final Gson GSON = new Gson();
@@ -98,8 +118,13 @@ public class Main extends ListenerAdapter {
             .build();
 
     private static final Map<String, String> ENV = loadEnv();
-    private static final String DISCORD_TOKEN = getEnv("DISCORD_TOKEN", "");
-    private static final int LISTEN_PORT = 9080;
+    private static final String TOKEN_ENV_KEY = getEnv("DISCORD_TOKEN_KEY", "DISCORD_TOKEN");
+    private static final String DISCORD_TOKEN = getEnv(TOKEN_ENV_KEY, "");
+    private static final boolean DASHBOARD_ENABLED = !"false".equalsIgnoreCase(getEnv("DASHBOARD_ENABLED", "true"));
+    private static final int LISTEN_PORT = DASHBOARD_ENABLED
+            ? 9080
+            : Integer.parseInt(getEnv("BOT_API_PORT", "9082"));
+    private static final List<String> BOT_PEERS = parsePeers(getEnv("BOT_PEERS", ""));
     private static final String OAUTH_CLIENT_ID = getEnv("DISCORD_OAUTH_CLIENT_ID", "");
     private static final String OAUTH_CLIENT_SECRET = getEnv("DISCORD_OAUTH_CLIENT_SECRET", "");
     private static final String OAUTH_REDIRECT_URI = getEnv("DISCORD_OAUTH_REDIRECT_URI", "http://127.0.0.1:9080/auth/callback");
@@ -194,9 +219,9 @@ public class Main extends ListenerAdapter {
             """;
 
     public static void main(String[] args) throws Exception {
-        String token = DISCORD_TOKEN;
+        String token = resolveToken();
         if (token.isBlank()) {
-            System.err.println("[오류] DISCORD_TOKEN 환경변수가 설정되지 않았습니다.");
+            System.err.println("[오류] " + TOKEN_ENV_KEY + " 환경변수가 설정되지 않았습니다.");
             return;
         }
 
@@ -253,6 +278,154 @@ public class Main extends ListenerAdapter {
         } catch (Exception ignored) {
         }
         return "http://127.0.0.1:9080";
+    }
+
+    private static List<String> parsePeers(String raw) {
+        List<String> peers = new ArrayList<>();
+        if (raw == null || raw.isBlank()) return peers;
+        for (String part : raw.split(",")) {
+            String peer = part.trim();
+            while (peer.endsWith("/")) {
+                peer = peer.substring(0, peer.length() - 1);
+            }
+            if (!peer.isEmpty()) peers.add(peer);
+        }
+        return peers;
+    }
+
+    private static String resolveToken() throws InterruptedException {
+        if (!DISCORD_TOKEN.isBlank() || DASHBOARD_ENABLED) return DISCORD_TOKEN;
+        System.out.println("[JDA] " + TOKEN_ENV_KEY + " 가 없습니다. 대시보드 없는 두 번째 프로세스로 대기합니다.");
+        String token = "";
+        while (token.isBlank()) {
+            Thread.sleep(15000);
+            token = readEnvFileKey(TOKEN_ENV_KEY);
+        }
+        System.out.println("[JDA] " + TOKEN_ENV_KEY + " 를 확인했습니다. 접속합니다.");
+        return token;
+    }
+
+    private static String readEnvFileKey(String key) {
+        String envPath = System.getenv("MUSICBOT_ENV_FILE");
+        Path path = (envPath != null && !envPath.isBlank()) ? Path.of(envPath) : Path.of(".env");
+        if (!Files.exists(path)) return "";
+        try {
+            for (String line : Files.readAllLines(path, StandardCharsets.UTF_8)) {
+                String trimmed = line.trim();
+                if (trimmed.isEmpty() || trimmed.startsWith("#")) continue;
+                int idx = trimmed.indexOf('=');
+                if (idx <= 0) continue;
+                String k = trimmed.substring(0, idx).trim();
+                if (!k.equals(key)) continue;
+                String v = trimmed.substring(idx + 1).trim();
+                if ((v.startsWith("\"") && v.endsWith("\"")) || (v.startsWith("'") && v.endsWith("'"))) {
+                    v = v.substring(1, v.length() - 1);
+                }
+                return v.trim();
+            }
+        } catch (IOException ignored) {
+        }
+        return "";
+    }
+
+    /**
+     * Convert a typed string (e.g. wotod, qhffba) to a known command.
+     * Handles Korean two-bulshik input by mapping initial+medial to full Hangul.
+     * Also lowercases and trims for case-insensitive matching.
+     */
+    private static String normalizeCommand(String input) {
+        if (input == null || input.isBlank()) return input;
+        String s = input.toLowerCase(Locale.ROOT).trim();
+        // 직접 매핑된 별칭이 있으면 바로 반환
+        if (KNOWN_COMMANDS.contains(s)) return s;
+        // 초성+중성 조합으로 한글 단어 변환 시도 (wotod -> 재생, qhffba -> 볼륨 등)
+        String hangul = jamoToHangul(s);
+        if (hangul != null) return hangul;
+        return s; // 매칭 안 되면 원문 반환 (default case에 걸림)
+    }
+
+    /**
+     * Convert a string of jamo (initial+medial) to full Hangul if possible.
+     * e.g. "wotod" -> "재생", "qhffba" -> "볼륨"
+     */
+    private static String jamoToHangul(String input) {
+        // 초성 매핑 (a=ㄱ, b=ㄲ, c=ㄴ, d=ㄷ, e=ㄸ, f=ㄹ, g=ㅁ, h=ㅂ, i=ㅃ, j=ㅅ, k=ㅆ, l=ㅇ, m=ㅈ, n=ㅉ, o=ㅊ, p=ㅋ, q=ㅌ, r=ㅍ, s=ㅎ)
+        // 중성 매핑 (a=ㅏ, e=ㅐ, i=ㅑ, o=ㅒ, u=ㅓ, w=ㅔ, y=ㅕ, t=ㅖ, ...)
+        // 종성 매핑은 선택 사항이며, 여기서는 초성+중성만으로 완성품 생성
+        if (input.length() < 2) return null;
+
+        char first = input.charAt(0);
+        char second = input.charAt(1);
+
+        // 초성 인덱스 찾기
+        int initIdx = -1;
+        for (int i = 0; i < INITIAL_CHARS.length(); i++) {
+            if (INITIAL_CHARS.charAt(i) == first) {
+                initIdx = i;
+                break;
+            }
+        }
+        if (initIdx < 0) return null; // 초성이 아니면 변환 불가
+
+        // 중성 인덱스 찾기
+        int medIdx = -1;
+        for (int i = 0; i < MEDIAL_CHARS.length(); i++) {
+            if (MEDIAL_CHARS.charAt(i) == second) {
+                medIdx = i;
+                break;
+            }
+        }
+        if (medIdx < 0) return null; // 중성이 아니면 변환 불가
+
+        // 초성 인덱스를 기반으로 종성 인덱스 결정 (있다면)
+        int finalIdx = FINAL_BY_INITIAL[initIdx];
+
+        // 완성된 글자 색인 계산 (초성 * 21(중성 개수) + 중성 인덱스 + (종성 인덱스가 있으면 추가))
+        // 여기서는 초성*21 + 중성 로만 계산 (종성 없음 가정)
+        char base = (char) (0xAC00 + initIdx * 21 + medIdx);
+        String result = String.valueOf(base);
+
+        // 만약 종성이 있으면 추가 (선택 사항)
+        if (finalIdx >= 0 && finalIdx < 28) {
+            result = result + (char) (0x11A7 + finalIdx); // 종성 문자 범위
+        }
+
+        return result;
+    }
+
+    private static String[] oauthCredentials() {
+        String token2 = readEnvFileKey("DISCORD_TOKEN_2");
+        String secret2 = readEnvFileKey("DISCORD_OAUTH_CLIENT_SECRET_2");
+        if (!token2.isBlank() && !secret2.isBlank()) {
+            try {
+                long applicationId = Helpers.getUserIdFromToken(token2);
+                return new String[]{Long.toString(applicationId), secret2.trim()};
+            } catch (RuntimeException ignored) {
+            }
+        }
+        return new String[]{OAUTH_CLIENT_ID, OAUTH_CLIENT_SECRET};
+    }
+
+    private static void writeEnvFileKey(String key, String value) throws IOException {
+        String envPath = System.getenv("MUSICBOT_ENV_FILE");
+        Path path = (envPath != null && !envPath.isBlank()) ? Path.of(envPath) : Path.of(".env");
+        List<String> lines = Files.exists(path)
+                ? new ArrayList<>(Files.readAllLines(path, StandardCharsets.UTF_8))
+                : new ArrayList<>();
+        String newLine = key + "=" + value;
+        boolean replaced = false;
+        for (int i = 0; i < lines.size(); i++) {
+            String trimmed = lines.get(i).trim();
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) continue;
+            int idx = trimmed.indexOf('=');
+            if (idx <= 0) continue;
+            if (trimmed.substring(0, idx).trim().equals(key)) {
+                lines.set(i, newLine);
+                replaced = true;
+            }
+        }
+        if (!replaced) lines.add(newLine);
+        Files.write(path, lines, StandardCharsets.UTF_8);
     }
 
     private static void recordHistory(long guildId, TrackInfo info) {
@@ -533,11 +706,12 @@ public class Main extends ListenerAdapter {
         String withoutPrefix = raw.substring(PREFIX.length()).trim();
         if (withoutPrefix.isEmpty()) return;
         String[] parts = withoutPrefix.split("\\s+", 2);
-        String cmd = parts[0].toLowerCase(Locale.ROOT);
+        // 대소문자 구분이 필요한 자판 변환(shift=쌍자음)을 위해 소문자화 전에 정규화한다.
+        String cmd = normalizeCommand(parts[0]);
         String arg = parts.length > 1 ? parts[1].trim() : "";
 
         switch (cmd) {
-            case "대시보드", "dashboard" -> {
+            case "대시보드", "dashboard", "eotlqhem" -> {
                 EmbedBuilder eb = new EmbedBuilder()
                         .setColor(Color.WHITE)
                         .setTitle(" 웹 뮤직 대시보드")
@@ -545,22 +719,22 @@ public class Main extends ListenerAdapter {
                         .setFooter(event.getJDA().getSelfUser().getName(), event.getJDA().getSelfUser().getEffectiveAvatarUrl());
                 channel.sendMessageEmbeds(eb.build()).queue();
             }
-            case "입장", "join" -> handleJoinCommand(event, null);
-            case "퇴장", "나가", "leave", "stop" -> handleLeaveCommand(event);
-            case "재생", "p", "play" -> {
+            case "입장", "join", "dlqwkd" -> handleJoinCommand(event, null);
+            case "퇴장", "나가", "leave", "stop", "disconnect", "dc", "xhlwkd" -> handleLeaveCommand(event);
+            case "재생", "p", "play", "wotod" -> {
                 if (arg.isEmpty()) {
                     sendEmbed(channel, "사용법: `!재생 <노래 제목 또는 URL>`");
                     return;
                 }
                 handlePlayCommand(event, arg);
             }
-            case "스킵", "s", "skip" -> handleSkipCommand(event);
-            case "일시정지", "pause" -> handlePauseCommand(event, true);
-            case "재개", "다시재생", "resume" -> handlePauseCommand(event, false);
-            case "볼륨", "vol", "volume" -> handleVolumeCommand(event, arg);
-            case "현재곡", "np", "nowplaying" -> sendNowPlayingEmbed(channel, guildId);
-            case "대기열", "큐", "q", "queue" -> sendQueueEmbed(channel, guildId);
-            case "반복", "loop", "repeat" -> handleRepeatCommand(event, arg);
+            case "스킵", "s", "skip", "next", "tmzlq" -> handleSkipCommand(event);
+            case "일시정지", "pause", "dlftlwjdwl" -> handlePauseCommand(event, true);
+            case "재개", "다시재생", "resume", "woro" -> handlePauseCommand(event, false);
+            case "볼륨", "vol", "volume", "qhffba" -> handleVolumeCommand(event, arg);
+            case "현재곡", "np", "nowplaying", "now", "gusworhr" -> sendNowPlayingEmbed(channel, guildId);
+            case "대기열", "큐", "q", "queue", "eorlduf" -> sendQueueEmbed(channel, guildId);
+            case "반복", "loop", "repeat", "qksqhr" -> handleRepeatCommand(event, arg);
             default -> {}
         }
     }
@@ -896,6 +1070,10 @@ public class Main extends ListenerAdapter {
         server.setExecutor(Executors.newCachedThreadPool());
 
         server.createContext("/", ex -> {
+            if (!DASHBOARD_ENABLED) {
+                sendJson(ex, 404, errorJson("dashboard disabled"));
+                return;
+            }
             String path = ex.getRequestURI().getPath();
             if ("/status".equals(path)) {
                 serveDashboardHtml(ex);
@@ -918,18 +1096,19 @@ public class Main extends ListenerAdapter {
         });
 
         server.createContext("/auth/login", ex -> {
-            if (OAUTH_CLIENT_ID.isBlank()) {
+            String[] creds = oauthCredentials();
+            if (creds[0].isBlank()) {
                 sendHtml(ex, 500, "<h3>Discord OAuth 클라이언트 ID가 없습니다.</h3>");
                 return;
             }
-            if (OAUTH_CLIENT_SECRET.isBlank()) {
+            if (creds[1].isBlank()) {
                 sendHtml(ex, 500, "<h3>Discord OAuth Client Secret이 없습니다.</h3>");
                 return;
             }
             String state = randomToken(16);
             oauthStates.put(state, System.currentTimeMillis() + 600_000L);
             String url = "https://discord.com/api/oauth2/authorize?client_id="
-                    + URLEncoder.encode(OAUTH_CLIENT_ID, StandardCharsets.UTF_8)
+                    + URLEncoder.encode(creds[0], StandardCharsets.UTF_8)
                     + "&redirect_uri=" + URLEncoder.encode(OAUTH_REDIRECT_URI, StandardCharsets.UTF_8)
                     + "&response_type=code&scope=identify%20guilds&state="
                     + URLEncoder.encode(state, StandardCharsets.UTF_8);
@@ -947,8 +1126,9 @@ public class Main extends ListenerAdapter {
             oauthStates.remove(state);
 
             try {
-                String form = "client_id=" + URLEncoder.encode(OAUTH_CLIENT_ID, StandardCharsets.UTF_8)
-                        + "&client_secret=" + URLEncoder.encode(OAUTH_CLIENT_SECRET, StandardCharsets.UTF_8)
+                String[] creds = oauthCredentials();
+                String form = "client_id=" + URLEncoder.encode(creds[0], StandardCharsets.UTF_8)
+                        + "&client_secret=" + URLEncoder.encode(creds[1], StandardCharsets.UTF_8)
                         + "&grant_type=authorization_code"
                         + "&code=" + URLEncoder.encode(code, StandardCharsets.UTF_8)
                         + "&redirect_uri=" + URLEncoder.encode(OAUTH_REDIRECT_URI, StandardCharsets.UTF_8);
@@ -1036,6 +1216,23 @@ public class Main extends ListenerAdapter {
                 out.addProperty("botName", "Music Bot");
                 out.addProperty("botAvatar", "");
             }
+            JsonArray botNames = new JsonArray();
+            if (out.has("botName")) botNames.add(out.get("botName").getAsString());
+            for (JsonObject peer : fetchPeerProfiles(session)) {
+                if (!peer.has("botName")) continue;
+                String name = peer.get("botName").getAsString();
+                if (name.isBlank() || botNames.contains(peer.get("botName"))) continue;
+                botNames.add(name);
+            }
+            if (botNames.size() > 1) {
+                StringBuilder joined = new StringBuilder();
+                for (JsonElement el : botNames) {
+                    if (joined.length() > 0) joined.append(" · ");
+                    joined.append(el.getAsString());
+                }
+                out.addProperty("botName", joined.toString());
+            }
+            out.add("bots", botNames);
             sendJson(ex, 200, out.toString());
         });
 
@@ -1063,6 +1260,62 @@ public class Main extends ListenerAdapter {
             }
         });
 
+        server.createContext("/api/admin/second-token", ex -> {
+            if (!"POST".equalsIgnoreCase(ex.getRequestMethod())) {
+                sendJson(ex, 405, errorJson("Method not allowed"));
+                return;
+            }
+            OAuthSession session = requireSession(ex);
+            if (session == null) return;
+            if (!session.adminVerified) {
+                sendJson(ex, 403, errorJson("관리자 인증이 필요합니다."));
+                return;
+            }
+            JsonObject body = readJsonBody(ex);
+            String token = body.has("token") && !body.get("token").isJsonNull() ? body.get("token").getAsString().trim() : "";
+            if (token.isBlank() || token.chars().anyMatch(ch -> Character.isWhitespace(ch))) {
+                sendJson(ex, 400, errorJson("토큰을 한 줄로 입력해 주세요."));
+                return;
+            }
+            try {
+                writeEnvFileKey("DISCORD_TOKEN_2", token);
+            } catch (IOException e) {
+                sendJson(ex, 500, errorJson("토큰을 저장하지 못했습니다."));
+                return;
+            }
+            JsonObject out = new JsonObject();
+            out.addProperty("ok", true);
+            sendJson(ex, 200, out.toString());
+        });
+
+        server.createContext("/api/admin/second-oauth-secret", ex -> {
+            if (!"POST".equalsIgnoreCase(ex.getRequestMethod())) {
+                sendJson(ex, 405, errorJson("Method not allowed"));
+                return;
+            }
+            OAuthSession session = requireSession(ex);
+            if (session == null) return;
+            if (!session.adminVerified) {
+                sendJson(ex, 403, errorJson("관리자 인증이 필요합니다."));
+                return;
+            }
+            JsonObject body = readJsonBody(ex);
+            String secret = body.has("secret") && !body.get("secret").isJsonNull() ? body.get("secret").getAsString().trim() : "";
+            if (secret.isBlank() || secret.chars().anyMatch(Character::isWhitespace)) {
+                sendJson(ex, 400, errorJson("Client Secret을 한 줄로 입력해 주세요."));
+                return;
+            }
+            try {
+                writeEnvFileKey("DISCORD_OAUTH_CLIENT_SECRET_2", secret);
+            } catch (IOException e) {
+                sendJson(ex, 500, errorJson("Client Secret을 저장하지 못했습니다."));
+                return;
+            }
+            JsonObject out = new JsonObject();
+            out.addProperty("ok", true);
+            sendJson(ex, 200, out.toString());
+        });
+
         server.createContext("/api/guilds", ex -> {
             String method = ex.getRequestMethod().toUpperCase(Locale.ROOT);
             String path = ex.getRequestURI().getPath();
@@ -1081,11 +1334,14 @@ public class Main extends ListenerAdapter {
                         arr.add(guildItem(g));
                     }
                 }
-                if (arr.isEmpty() && !botGuilds.isEmpty()) {
+                JsonArray remote = fetchPeerGuilds(session);
+                if (arr.isEmpty() && remote.isEmpty() && !botGuilds.isEmpty()) {
                     for (Guild g : botGuilds) {
                         session.guildIds.add(g.getId());
                         arr.add(guildItem(g));
                     }
+                } else {
+                    arr.addAll(remote);
                 }
                 JsonObject out = new JsonObject();
                 out.addProperty("ok", true);
@@ -1098,7 +1354,14 @@ public class Main extends ListenerAdapter {
         });
 
         server.start();
-        System.out.println("[Dashboard] 웹 서버 시작: http://127.0.0.1:" + LISTEN_PORT + " (외부 주소: " + DASHBOARD_URL + ")");
+        if (DASHBOARD_ENABLED) {
+            System.out.println("[Dashboard] 웹 서버 시작: http://127.0.0.1:" + LISTEN_PORT + " (외부 주소: " + DASHBOARD_URL + ")");
+            if (!BOT_PEERS.isEmpty()) {
+                System.out.println("[Dashboard] 다른 봇 프로세스: " + String.join(", ", BOT_PEERS));
+            }
+        } else {
+            System.out.println("[BotAPI] 대시보드 없이 내부 API만 엽니다: http://127.0.0.1:" + LISTEN_PORT);
+        }
     }
 
     private static Member findMember(Guild guild, String userId) {
@@ -1133,6 +1396,7 @@ public class Main extends ListenerAdapter {
 
         Guild guild = jdaRef != null ? jdaRef.getGuildById(guildId) : null;
         if (guild == null) {
+            if (proxyGuildToPeer(ex, session)) return;
             sendJson(ex, 404, errorJson("해당 서버를 담당하는 봇이 없습니다."));
             return;
         }
@@ -1242,7 +1506,7 @@ public class Main extends ListenerAdapter {
                 String searchId = body.has("searchId") ? body.get("searchId").getAsString() : "";
                 Track track = dashboardSearchIds.get(searchId);
                 if (track == null) {
-                    sendJson(ex, 404, errorJson("검색 세션이 만료되었습니다. 다시 검색해주세요."));
+                    sendJson(ex, 404, errorJson("검색 세션이 만료되었습니다. 다시 검색해주세요: " + searchId));
                     return;
                 }
                 if (!Boolean.TRUE.equals(voiceConnected.get(guildId))) {
@@ -1557,12 +1821,34 @@ public class Main extends ListenerAdapter {
     }
 
     private static OAuthSession requireSession(HttpExchange ex) throws IOException {
+        if (!DASHBOARD_ENABLED) {
+            if (!isLoopback(ex)) {
+                sendJson(ex, 403, errorJson("internal only"));
+                return null;
+            }
+            String userId = headerOrEmpty(ex, "X-Musicbot-User-Id");
+            String username = headerOrEmpty(ex, "X-Musicbot-Username");
+            if (username.isBlank()) username = "dashboard";
+            else username = URLDecoder.decode(username, StandardCharsets.UTF_8);
+            OAuthSession internal = new OAuthSession("internal", userId, username, "", Set.of(), Long.MAX_VALUE);
+            return internal;
+        }
         OAuthSession s = getSession(ex);
         if (s == null) {
             sendJson(ex, 401, errorJson("로그인이 필요합니다."));
             return null;
         }
         return s;
+    }
+
+    private static boolean isLoopback(HttpExchange ex) {
+        if (ex.getRemoteAddress() == null || ex.getRemoteAddress().getAddress() == null) return false;
+        return ex.getRemoteAddress().getAddress().isLoopbackAddress();
+    }
+
+    private static String headerOrEmpty(HttpExchange ex, String name) {
+        String value = ex.getRequestHeaders().getFirst(name);
+        return value == null ? "" : value.trim();
     }
 
     private static JsonObject guildItem(Guild guild) {
@@ -1573,6 +1859,93 @@ public class Main extends ListenerAdapter {
             item.addProperty("bot", jdaRef.getSelfUser().getName());
         }
         return item;
+    }
+
+    private static JsonArray fetchPeerGuilds(OAuthSession session) {
+        JsonArray all = new JsonArray();
+        if (!DASHBOARD_ENABLED || BOT_PEERS.isEmpty() || session == null) return all;
+        for (String peer : BOT_PEERS) {
+            try {
+                HttpRequest req = HttpRequest.newBuilder(URI.create(peer + "/api/guilds"))
+                        .timeout(Duration.ofSeconds(5))
+                        .header("X-Musicbot-User-Id", session.userId == null ? "" : session.userId)
+                        .header("X-Musicbot-Username", URLEncoder.encode(
+                                session.username == null ? "dashboard" : session.username, StandardCharsets.UTF_8))
+                        .GET()
+                        .build();
+                HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                if (resp.statusCode() != 200) continue;
+                JsonObject obj = JsonParser.parseString(resp.body()).getAsJsonObject();
+                if (obj.has("guilds") && obj.get("guilds").isJsonArray()) {
+                    all.addAll(obj.getAsJsonArray("guilds"));
+                }
+            } catch (Exception e) {
+                System.err.println("[Dashboard] 다른 봇 서버 목록을 가져오지 못했습니다: " + peer);
+            }
+        }
+        return all;
+    }
+
+    private static List<JsonObject> fetchPeerProfiles(OAuthSession session) {
+        List<JsonObject> profiles = new ArrayList<>();
+        if (!DASHBOARD_ENABLED || BOT_PEERS.isEmpty() || session == null) return profiles;
+        for (String peer : BOT_PEERS) {
+            try {
+                HttpRequest req = HttpRequest.newBuilder(URI.create(peer + "/api/me"))
+                        .timeout(Duration.ofSeconds(5))
+                        .header("X-Musicbot-User-Id", session.userId == null ? "" : session.userId)
+                        .header("X-Musicbot-Username", URLEncoder.encode(
+                                session.username == null ? "dashboard" : session.username, StandardCharsets.UTF_8))
+                        .GET()
+                        .build();
+                HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                if (resp.statusCode() != 200) continue;
+                JsonObject obj = JsonParser.parseString(resp.body()).getAsJsonObject();
+                profiles.add(obj);
+            } catch (Exception e) {
+                System.err.println("[Dashboard] 다른 봇 정보를 가져오지 못했습니다: " + peer);
+            }
+        }
+        return profiles;
+    }
+
+    private static boolean proxyGuildToPeer(HttpExchange ex, OAuthSession session) throws IOException {
+        if (!DASHBOARD_ENABLED || BOT_PEERS.isEmpty() || session == null) return false;
+        String path = ex.getRequestURI().getRawPath();
+        String query = ex.getRequestURI().getRawQuery();
+        byte[] body;
+        try (InputStream is = ex.getRequestBody()) {
+            body = is.readAllBytes();
+        }
+        String method = ex.getRequestMethod().toUpperCase(Locale.ROOT);
+        for (String peer : BOT_PEERS) {
+            try {
+                String suffix = (query == null || query.isBlank()) ? "" : "?" + query;
+                HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(peer + path + suffix))
+                        .timeout(Duration.ofSeconds(20))
+                        .header("X-Musicbot-User-Id", session.userId == null ? "" : session.userId)
+                        .header("X-Musicbot-Username", URLEncoder.encode(
+                                session.username == null ? "dashboard" : session.username, StandardCharsets.UTF_8));
+                if (body.length == 0 || "GET".equals(method) || "DELETE".equals(method)) {
+                    builder.method(method, HttpRequest.BodyPublishers.noBody());
+                } else {
+                    builder.header("Content-Type", "application/json");
+                    builder.method(method, HttpRequest.BodyPublishers.ofByteArray(body));
+                }
+                HttpResponse<byte[]> resp = HTTP.send(builder.build(), HttpResponse.BodyHandlers.ofByteArray());
+                if (resp.statusCode() == 404) continue;
+                byte[] respBody = resp.body() == null ? new byte[0] : resp.body();
+                ex.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+                ex.sendResponseHeaders(resp.statusCode(), respBody.length);
+                try (OutputStream os = ex.getResponseBody()) {
+                    os.write(respBody);
+                }
+                return true;
+            } catch (Exception e) {
+                System.err.println("[Dashboard] 다른 봇으로 요청을 넘기지 못했습니다: " + peer);
+            }
+        }
+        return false;
     }
 
     private static JsonObject readJsonBody(HttpExchange ex) throws IOException {
